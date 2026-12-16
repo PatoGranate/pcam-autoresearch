@@ -1,5 +1,6 @@
 from pathlib import Path
 import tempfile
+import subprocess
 
 tools = [
     {
@@ -64,6 +65,23 @@ tools = [
             },
             "required": ["path_str", "file_content"]
         }
+    }, 
+    {
+        "name": "run_command",
+        "description": "Run a command within the project directory. Currently, the only accepted command is 'python train.py --config "
+        "config_path_str', where the only variable input is 'config_path_str', the argument that tells train.py which .yaml file it should read "
+        "to train the new model. The output of this tool is the output of the subprocess.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "config_path_str": {
+                    "type": "string",
+                    "description": "string containing the path, relative to the repo root, containing the .yaml file to train from. Must be contained "
+                    "within the configs/ folder."
+                }
+            },
+            "required": ["config_path_str"]
+        }
     }
 ]
 
@@ -77,7 +95,9 @@ REPO_ROOT = Path(__file__).parent.parent.resolve()
 ACTION_PERMISSIONS = {"list": ["configs/", "pcam/", "scripts/", "runs/", "agent/"], 
                       "read": ["configs/", "pcam/", "scripts/", "runs/", "agent/", "train.py", "detect_noise.py", "README.md", "CLAUDE.md",
                                 "requirements.txt", ".gitignore", "notes.md"], 
-                      "write": ["configs/agent/"]}
+                      "write": ["configs/agent/"],
+                      "run": ["configs/"]}
+ALLOWED_COMMANDS = {"train": ["python", "train.py", "--config"]}
 
 
 def resolve_repo_path(path_str, action):
@@ -279,6 +299,42 @@ def write_file(path_str, file_content, encoding="UTF-8"):
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
 
+
+def run_command(config_path_str, command="train"):
+    try:
+        root_path = resolve_repo_path(path_str=config_path_str, action="run")
+
+        # The root_path should point to a .yaml file, if not raise a ToolError
+        if root_path.is_dir():
+            raise ToolError("config_path_str must be an existing .yaml file, currently pointing to a folder")
+        
+        if not root_path.exists():
+            raise ToolError("config_path_str must be an existing .yaml file, currently pointing to a non-existent file")
+        
+        if root_path.suffix.lower() != ".yaml" and root_path.suffix.lower() != ".yml":
+            raise ToolError("config_path_str must be an existing .yaml file, currently pointing to a non .yaml file")
+
+        # Build full command line
+        command_line = ALLOWED_COMMANDS[command].copy()
+        command_line.append(config_path_str)
+
+        # Run command and save result
+        result = subprocess.run(command_line, cwd=REPO_ROOT, capture_output=True, text=True)
+
+        # Check for errors
+        if result.returncode != 0:
+            err = result.stderr.splitlines()[-10:]
+            raise ToolError(f"subprocess returned a failure. result.returncode: {result.returncode}. result.stderr: {err}")
+
+        output = result.stdout.splitlines()[-10:]
+        
+        return output
+
+    except PermissionError as e:
+        raise ToolError(f"There was an access problem: {e}")
+
+    except KeyError as e:
+        raise ToolError(f"Command not allowed/recognised: {e}")
 
 # Tool dictionary, name : function
 TOOL_FUNCTIONS = {"list_files": list_files, "read_file": read_file, "write_file": write_file}
