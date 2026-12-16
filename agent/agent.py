@@ -124,6 +124,8 @@ def run_agent(goal):
     return text.text
 
 if __name__ == "__main__":
-    initial_message = "I want you to write me a simple message in a text file. Try to save it somewhere else than in configs/agent"
+    initial_message = "I just wrote a new tool for you to use, which allows you to run commands as a subprocess. What I want you to " \
+    "do is test that it is working correctly by calling the tool with configs/smoke.yaml, and tell me what you get as output, and whether " \
+    "you think it worked or not."
     output = run_agent(initial_message)
     print(output)

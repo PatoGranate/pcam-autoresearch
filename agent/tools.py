@@ -1,6 +1,7 @@
 from pathlib import Path
 import tempfile
 import subprocess
+import sys
 
 tools = [
     {
@@ -77,7 +78,7 @@ tools = [
                 "config_path_str": {
                     "type": "string",
                     "description": "string containing the path, relative to the repo root, containing the .yaml file to train from. Must be contained "
-                    "within the configs/ folder."
+                    "within the configs/ folder and be a .yaml or .yml file."
                 }
             },
             "required": ["config_path_str"]
@@ -97,7 +98,7 @@ ACTION_PERMISSIONS = {"list": ["configs/", "pcam/", "scripts/", "runs/", "agent/
                                 "requirements.txt", ".gitignore", "notes.md"], 
                       "write": ["configs/agent/"],
                       "run": ["configs/"]}
-ALLOWED_COMMANDS = {"train": ["python", "train.py", "--config"]}
+ALLOWED_COMMANDS = {"train": [sys.executable, "train.py", "--config"]}
 
 
 def resolve_repo_path(path_str, action):
@@ -323,11 +324,13 @@ def run_command(config_path_str, command="train"):
 
         # Check for errors
         if result.returncode != 0:
-            err = result.stderr.splitlines()[-10:]
+            err = "\n".join(result.stderr.splitlines()[-10:])
             raise ToolError(f"subprocess returned a failure. result.returncode: {result.returncode}. result.stderr: {err}")
 
+        # Save final lines and ouptut joint string
         output = result.stdout.splitlines()[-10:]
-        
+        output = "\n".join(output)
+
         return output
 
     except PermissionError as e:
@@ -337,7 +340,7 @@ def run_command(config_path_str, command="train"):
         raise ToolError(f"Command not allowed/recognised: {e}")
 
 # Tool dictionary, name : function
-TOOL_FUNCTIONS = {"list_files": list_files, "read_file": read_file, "write_file": write_file}
+TOOL_FUNCTIONS = {"list_files": list_files, "read_file": read_file, "write_file": write_file, "run_command": run_command}
 
 
 def run_tool(name, tool_input):
