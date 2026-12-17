@@ -47,6 +47,51 @@ def call_model_no_tools(messages):
     return response
 
 
+def tool_results(content):
+    # Generate lists to be filled with tool information
+    tool_result_list, is_error_list = [], []
+    tool_use_list = [block for block in content if block.type == "tool_use"]
+
+    # Separate 'send_message' tool calls and prioritize them
+    priority = []
+    second = []
+    for tool_use in tool_use_list:
+        if tool_use.name == "send_message":
+            priority.append(tool_use)
+        else:
+            second.append(tool_use)
+
+    # Sorted tool use list in terms of priority
+    sorted_tool_use_list = priority + second
+
+    # Run each tool and append its output to a list
+    for tool_use in sorted_tool_use_list:     
+        tool_result, is_error = run_tool(tool_use.name, tool_use.input)
+        tool_result_list.append(tool_result)
+        is_error_list.append(is_error)
+
+    return sorted_tool_use_list, tool_result_list, is_error_list
+
+
+def update_context(messages, content, is_error_list, tool_use_list, tool_result_list):
+    # Assistant call
+    messages.append({"role": "assistant",
+                    "content": content})
+
+    # Append each tool output to a single list to send a single message back with the full tool results
+    user_output = []
+    for is_error, tool_use, tool_result in zip(is_error_list, tool_use_list, tool_result_list):
+        user_output.append({"type": "tool_result", 
+                            "is_error": is_error,
+                            "tool_use_id": tool_use.id, 
+                            "content": tool_result})
+
+    messages.append({"role": "user",
+                    "content": user_output})
+        
+    return messages
+
+
 def run_agent(goal):
     """ Run the agent in a loop by giving it a goal and receiving the agent's response
 
@@ -83,33 +128,26 @@ def run_agent(goal):
 
         # If a tool was requested, run the tool in tools.py
         elif stop_reason == "tool_use":
-            tool_use = next(block for block in content if block.type == "tool_use")
-            tool_result, is_error = run_tool(tool_use.name, tool_use.input)
+            tool_use_list, tool_result_list, is_error_list = tool_results(content=content)
 
         # If another stop_reason is recorded, break with error message
         else:
             return f"Unexpected stop reason: {stop_reason}"
 
-        if is_error:
+        # Save both the assistant and user output messages to input as context for the next call
+        messages = update_context(messages, content, is_error_list, tool_use_list, tool_result_list)
+
+        if any(is_error_list):
             error_counter += 1
         else:
             error_counter = 0
-
-        # Save both the assistant and user output messages to input as context for the next call
-        messages.append({"role": "assistant",
-                            "content": content},)
-        messages.append({"role": "user",
-                            "content": [{"type": "tool_result", 
-                                        "is_error": is_error,
-                                        "tool_use_id": tool_use.id, 
-                                        "content": tool_result}]})
 
         # If three errors in a row, cut the agent from the loop
         if error_counter >= 3:
             print("Error counter maxed out")
             break
 
-        if i == 9:
+        if i == max_turns - 1:
             print("Agent ran out of turns")
 
     # Final text only call
@@ -124,6 +162,6 @@ def run_agent(goal):
     return text.text
 
 if __name__ == "__main__":
-    initial_message = "I have just written a tool that allows you to send messages between each step. Check it out and test it"
+    initial_message = "Try to do something useful - whatever you want. If you use multiple tools in parallel, 'send_message' should always have priority. Check this"
     output = run_agent(initial_message)
     print(output)

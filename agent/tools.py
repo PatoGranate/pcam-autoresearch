@@ -89,8 +89,9 @@ tools = [
         "description": "Send a message through the terminal to inform the user of progress with the task at hand. Useful before starting a long task or "
         "after a significant task is finished. The input to the tool should be a string with the message to be outputted through the terminal, and the "
         "output will confirm whether the message was sent successfully or if there was an error. The 'send_message' tool should generally be used alongside "
-        "another tool (parallel tool use is activated) in order to avoid expensive context reading. Messages should also be to the point; avoid unnecessarily "
-        "long explanations, although the ability to send longer messages where necessary remains active.",
+        "another tool (parallel tool use is activated) in order to avoid expensive context reading, in which case the send_message tool will always be run "
+        "first. Messages should also be to the point; avoid unnecessarily long explanations, although the ability to send longer messages where necessary "
+        "remains active.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -359,9 +360,11 @@ def run_command(config_path_str, command="train"):
 
 
 def send_message(message_str):
+    # Try sending the raw message string sent by the agent
     try:
         print(message_str)
 
+    # If failure, report back
     except UnicodeEncodeError as e:
         raise ToolError(f"Message send was unsuccessful: {e}")
     except OSError as e:
