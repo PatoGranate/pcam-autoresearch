@@ -83,6 +83,24 @@ tools = [
             },
             "required": ["config_path_str"]
         }
+    },
+    {
+        "name": "send_message",
+        "description": "Send a message through the terminal to inform the user of progress with the task at hand. Useful before starting a long task or "
+        "after a significant task is finished. The input to the tool should be a string with the message to be outputted through the terminal, and the "
+        "output will confirm whether the message was sent successfully or if there was an error. The 'send_message' tool should generally be used alongside "
+        "another tool (parallel tool use is activated) in order to avoid expensive context reading. Messages should also be to the point; avoid unnecessarily "
+        "long explanations, although the ability to send longer messages where necessary remains active.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "message_str": {
+                    "type": "string",
+                    "description": "String containing a message to print through the terminal."
+                }
+            },
+            "required": ["message_str"]
+        }
     }
 ]
 
@@ -339,8 +357,21 @@ def run_command(config_path_str, command="train"):
     except KeyError as e:
         raise ToolError(f"Command not allowed/recognised: {e}")
 
+
+def send_message(message_str):
+    try:
+        print(message_str)
+
+    except UnicodeEncodeError as e:
+        raise ToolError(f"Message send was unsuccessful: {e}")
+    except OSError as e:
+        raise ToolError(f"Message send was unsuccessful: {e}")
+
+    return "Message delivered"
+
+
 # Tool dictionary, name : function
-TOOL_FUNCTIONS = {"list_files": list_files, "read_file": read_file, "write_file": write_file, "run_command": run_command}
+TOOL_FUNCTIONS = {"list_files": list_files, "read_file": read_file, "write_file": write_file, "run_command": run_command, "send_message": send_message}
 
 
 def run_tool(name, tool_input):

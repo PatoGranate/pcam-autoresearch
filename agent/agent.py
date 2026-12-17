@@ -20,7 +20,7 @@ def call_model(messages):
         model = MODEL,
         max_tokens = MAX_TOKENS,
         tools = tools,
-        tool_choice = {"type": "auto", "disable_parallel_tool_use": True},
+        tool_choice = {"type": "auto", "disable_parallel_tool_use": False},
         messages = messages,
     )
     return response
@@ -124,8 +124,6 @@ def run_agent(goal):
     return text.text
 
 if __name__ == "__main__":
-    initial_message = "I just wrote a new tool for you to use, which allows you to run commands as a subprocess. What I want you to " \
-    "do is test that it is working correctly by calling the tool with configs/smoke.yaml, and tell me what you get as output, and whether " \
-    "you think it worked or not."
+    initial_message = "I have just written a tool that allows you to send messages between each step. Check it out and test it"
     output = run_agent(initial_message)
     print(output)
